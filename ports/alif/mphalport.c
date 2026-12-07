@@ -69,6 +69,13 @@ int mp_hal_stdin_rx_chr(void) {
     for (;;) {
         #if MICROPY_HW_USB_CDC
         mp_usbd_cdc_poll_interfaces(0);
+        // The poll can schedule a KeyboardInterrupt for a ctrl-C and still
+        // queue the bytes after it: raise it before returning one of them.
+        // Tested first: a bare mp_handle_pending() runs scheduled callbacks,
+        // the USB task among them, after its exception check.
+        if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) {
+            mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS);
+        }
         #endif
         int c = ringbuf_get(&stdin_ringbuf);
         if (c != -1) {
